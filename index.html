@@ -1,0 +1,1500 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>شبکه ارتباط عوامل محیطی</title>
+
+<style>
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0;
+  font-family: Tahoma, sans-serif;
+  background: #f1f5f9;
+  color: #243247;
+}
+
+.top {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.toolbar {
+  flex: 0 0 auto;
+  position: relative;
+  top: 0;
+  z-index: 100;
+  background: white;
+  padding: 14px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  box-shadow: 0 2px 12px #00000012;
+}
+
+.toolbar h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.controls {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+select, button {
+  font-family: inherit;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1px solid #cbd5e1;
+  background: white;
+  cursor: pointer;
+}
+
+button:hover { background: #f1f5f9; }
+
+#reset {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.status {
+  flex: 0 0 auto;
+  padding: 10px 20px;
+  background: #eaf2ff;
+  color: #2455a0;
+  font-size: 13px;
+  text-align: center;
+}
+
+.legend {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 20px;
+  padding: 12px 22px;
+  background: white;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dot {
+  width: 23px;
+  height: 4px;
+  border-radius: 5px;
+}
+
+.blue { background: #1685e8; }
+.orange { background: #ed922b; }
+.green { background: #16a36a; }
+
+.stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.workspace {
+  height: 100%;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
+  cursor: grab;
+  direction: ltr;
+  background-color: #e8eef5;
+  background-image:
+    radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.workspace.panning { cursor: grabbing; user-select: none; }
+
+/* ابعاد واقعی صفحه = ابعاد بورد × زوم (برای اسکرول درست) */
+#sizer {
+  position: relative;
+  width: 1800px;
+  height: 1180px;
+}
+
+#board {
+  width: 1800px;
+  height: 1180px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+  position: absolute;
+  background: transparent;
+  direction: ltr;
+}
+
+#connections {
+  position: absolute;
+  inset: 0;
+  width: 1800px;
+  height: 1180px;
+  overflow: visible;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.edge {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition: opacity .25s;
+}
+
+.zoom-box {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: #ffffffee;
+  padding: 4px;
+  border-radius: 10px;
+  box-shadow: 0 3px 14px #00000026;
+  direction: ltr;
+}
+
+.zoom-box button {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.zoom-box button.fit { font-size: 11px; }
+
+/* در گوشی نوار زوم مخفی است (زوم با پینچ) */
+@media (pointer: coarse), (max-width: 700px) {
+  .zoom-box { display: none; }
+}
+
+.zoom-box .level {
+  min-width: 38px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: bold;
+  color: #475569;
+}
+
+.node {
+  position: absolute;
+  width: 240px;
+  height: 120px;
+  background: white;
+  border: 2px solid #cbd5e1;
+  border-radius: 15px;
+  box-shadow: 0 5px 13px #33415518;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  z-index: 5;
+  user-select: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.node:hover {
+  border-color: #3b82f6;
+  box-shadow: 0 5px 18px #3b82f655;
+}
+
+.node .icon { font-size: 38px; line-height: 1; }
+
+.node .name {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.3;
+  padding: 0 8px;
+  text-align: center;
+}
+
+.node.climate { border-color: #60a5fa; }
+.node.soil { border-color: #d6a16b; }
+.node.terrain { border-color: #a78bfa; }
+
+.node.vegetation {
+  border: 3px solid #22a06b;
+  background: #ecfdf5;
+  width: 260px;
+  height: 140px;
+}
+
+.node.selected {
+  border: 3px solid #2563eb;
+  background: #dbeafe;
+  box-shadow: 0 0 0 5px #3b82f633;
+}
+
+.node.connected {
+  border-width: 3px;
+}
+
+.node small {
+  font-size: 15px;
+  color: #64748b;
+}
+
+@media(max-width:700px) {
+  .toolbar { align-items: flex-start; }
+  .toolbar h2 { width: 100%; }
+}
+
+/* گوشی: راهنمای فلش‌ها به صورت نوار عمود کنار نوع ارتباط */
+@media (pointer: coarse), (max-width: 700px) {
+  .top {
+    flex-direction: row;
+    align-items: stretch;
+    background: white;
+    box-shadow: 0 2px 12px #00000012;
+  }
+  .toolbar {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 8px 10px;
+    gap: 8px;
+    box-shadow: none;
+  }
+  .toolbar h2 { font-size: 14px; }
+  .status { padding: 6px 12px; font-size: 12px; }
+  .controls { gap: 6px; font-size: 13px; }
+  .controls label { font-size: 13px; }
+  .controls select, .controls button { padding: 6px 8px; font-size: 12px; }
+  .legend {
+    flex: 0 0 auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-right: 1px solid #e2e8f0;
+    font-size: 11px;
+    flex-wrap: nowrap;
+  }
+  .legend .hint { display: none; }
+  .dot { width: 18px; }
+}
+
+/* ===== پاپ‌آپ گزارش ===== */
+#reportBtn { background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }
+
+.modal {
+  position: fixed; inset: 0; z-index: 1000;
+  background: #0f172a99;
+  display: none; align-items: center; justify-content: center;
+  padding: 14px;
+}
+.modal.open { display: flex; }
+
+.modal-card {
+  background: white; width: 100%; max-width: 760px; max-height: 100%;
+  border-radius: 16px; display: flex; flex-direction: column;
+  box-shadow: 0 20px 50px #00000055; overflow: hidden;
+  direction: rtl;
+}
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; padding: 14px 18px; border-bottom: 1px solid #e2e8f0;
+}
+.modal-head h3 { margin: 0; font-size: 16px; }
+.modal-head small { color: #64748b; font-size: 11px; display: block; margin-top: 3px; }
+.modal-body { padding: 16px 18px; overflow: auto; }
+.modal-foot { padding: 12px 18px; border-top: 1px solid #e2e8f0; text-align: left; }
+.modal-foot button { background:#1e293b; color:white; border-color:#1e293b; }
+.modal-foot button:hover { background:#334155; }
+.x-btn { padding: 4px 10px; font-size: 18px; line-height: 1; }
+
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.chip {
+  flex: 1 1 110px; border-radius: 12px; padding: 10px 12px;
+  background: #f8fafc; border: 1px solid #e2e8f0; text-align: center;
+}
+.chip b { display: block; font-size: 20px; }
+.chip span { font-size: 12px; color: #475569; }
+.chip.c-direct { border-color:#1685e8; background:#eff6ff; }
+.chip.c-indirect { border-color:#ed922b; background:#fff7ed; }
+.chip.c-mutual { border-color:#16a36a; background:#ecfdf5; }
+
+.report-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.report-table th, .report-table td {
+  padding: 9px 8px; border-bottom: 1px solid #e2e8f0; text-align: right; vertical-align: top;
+}
+.report-table th { background: #f1f5f9; font-size: 12px; position: sticky; top: 0; }
+.badge {
+  display: inline-block; padding: 2px 9px; border-radius: 20px;
+  font-size: 11px; color: white; white-space: nowrap;
+}
+.badge.direct { background:#1685e8; }
+.badge.indirect { background:#ed922b; }
+.badge.mutual { background:#16a36a; }
+.arrow { font-size: 16px; text-align: center; white-space: nowrap; }
+.report-section { margin: 18px 0 8px; font-size: 14px; font-weight: bold; }
+.factor-list { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.factor-list li { padding: 6px 0; border-bottom: 1px dashed #e2e8f0; }
+.empty-report { text-align: center; color: #64748b; padding: 30px 10px; font-size: 14px; }
+
+@media (max-width: 700px) {
+  .col-desc { display: none; }
+  .modal { padding: 8px; }
+}
+
+/* ===== اجرا و انیمیشن ===== */
+.primary-btn { background:#16a34a; color:#fff; border-color:#16a34a; font-weight:bold; }
+.primary-btn:hover { background:#15803d; }
+.primary-btn:disabled { opacity:.65; cursor:default; }
+#resetBtn { background:#fff7ed; color:#c2410c; border-color:#fed7aa; }
+
+.status b { margin-left: 6px; }
+
+.node.water {
+  border: 3px solid #0ea5e9;
+  background: #e0f2fe;
+  width: 280px;
+  height: 140px;
+}
+.node.water small { font-size: 15px; color: #0369a1; }
+.node.hub-glow { box-shadow: 0 0 0 7px #38bdf855, 0 8px 26px #0ea5e977; }
+
+.node.pulse { animation: nodePulse .9s ease-out; }
+@keyframes nodePulse {
+  0%   { box-shadow: 0 0 0 0 #3b82f6bb; }
+  100% { box-shadow: 0 0 0 24px #3b82f600; }
+}
+.node.dim { opacity: .3; }
+.edge.dim { opacity: .08; }
+.node { transition: opacity .25s, border-color .15s, box-shadow .15s; }
+
+.note {
+  background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px;
+  padding:10px 12px; font-size:13px; line-height:1.9; margin-bottom:8px;
+}
+.stage-text { font-size:12px; color:#64748b; margin-bottom:6px; }
+.chains { display:flex; flex-direction:column; gap:6px; }
+.chain {
+  font-size:13px; background:#f8fafc; border:1px solid #e2e8f0;
+  border-radius:8px; padding:7px 10px;
+}
+.r-why td { font-size:12px; color:#475569; line-height:1.8; padding-top:0; }
+.r-main td { border-bottom: none; padding-bottom: 3px; }
+
+@media (pointer: coarse), (max-width: 700px) {
+  #stText { display: none; }
+}
+
+/* ===== پاپ‌آپ مرحله‌ای ===== */
+.step-pop {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translate(-50%, 20px);
+  width: min(560px, calc(100% - 20px));
+  max-height: 60vh;
+  overflow: auto;
+  z-index: 900;
+  background: #fff;
+  border: 2px solid #bfdbfe;
+  border-radius: 16px;
+  box-shadow: 0 14px 40px #0f172a55;
+  padding: 14px 16px;
+  direction: rtl;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .3s, transform .3s;
+}
+.step-pop.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.sp-head { display:flex; justify-content:space-between; gap:8px; font-size:12px; color:#64748b; margin-bottom:8px; }
+.sp-head #spCount { font-weight:bold; color:#1d4ed8; }
+.sp-pair { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:17px; margin-bottom:6px; }
+.sp-arrow { font-size:20px; }
+.sp-why { margin:6px 0; font-size:14px; line-height:2; }
+.sp-extra { font-size:12.5px; color:#475569; line-height:1.9; background:#f8fafc; border-radius:10px; padding:8px 10px; margin-bottom:10px; }
+.sp-extra div + div { margin-top:3px; }
+.step-pop .primary-btn { width:100%; padding:10px; font-size:15px; }
+.node.step-on { box-shadow: 0 0 0 5px #f59e0b88, 0 6px 20px #00000033; z-index: 5; }
+
+@media (max-width: 700px) {
+  .step-pop { bottom: 8px; padding: 12px; }
+  .sp-pair { font-size: 15px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="top">
+<header class="toolbar">
+  <h2>🌱 شبکه ارتباط عوامل محیطی</h2>
+
+  <div class="controls">
+    <button id="runBtn" class="primary-btn">▶ اجرا</button>
+    <button id="resetBtn">↺ بازنشانی</button>
+    <button id="reportBtn">📋 گزارش ارتباطات</button>
+  </div>
+</header>
+
+<div class="legend">
+  <span><i class="dot blue"></i> مستقیم</span>
+  <span><i class="dot orange"></i> غیرمستقیم</span>
+  <span><i class="dot green"></i> متقابل</span>
+  <span class="hint">با دکمهٔ «اجرا» و سپس «ارتباط بعدی»، ارتباطات یکی‌یکی ترسیم می‌شوند.</span>
+</div>
+</div>
+
+<div class="status" id="status"><b id="stTitle"></b><span id="stText"></span></div>
+
+<div class="stage">
+<div class="zoom-box">
+  <button id="zoomOut" title="زوم اوت" aria-label="زوم اوت">−</button>
+  <span class="level" id="zoomLevel">100%</span>
+  <button id="zoomIn" title="زوم این" aria-label="زوم این">+</button>
+  <button id="zoomFit" class="fit" title="نمایش کل صفحه">کل صفحه</button>
+</div>
+<main class="workspace" id="workspace">
+  <div id="sizer">
+  <div id="board">
+
+    <svg id="connections" viewBox="0 0 1800 1180">
+      <defs>
+        <marker id="arrow-blue" markerWidth="6" markerHeight="6"
+          refX="5.5" refY="3" orient="auto">
+          <path d="M0 0 L6 3 L0 6 Z" fill="#1685e8"/>
+        </marker>
+
+        <marker id="arrow-orange" markerWidth="6" markerHeight="6"
+          refX="5.5" refY="3" orient="auto">
+          <path d="M0 0 L6 3 L0 6 Z" fill="#ed922b"/>
+        </marker>
+
+        <marker id="arrow-green" markerWidth="6" markerHeight="6"
+          refX="5.5" refY="3" orient="auto">
+          <path d="M0 0 L6 3 L0 6 Z" fill="#16a36a"/>
+        </marker>
+
+        <marker id="arrow-start-green" markerWidth="6" markerHeight="6"
+          refX="0.5" refY="3" orient="auto">
+          <path d="M6 0 L0 3 L6 6 Z" fill="#16a36a"/>
+        </marker>
+      </defs>
+    </svg>
+
+    <!-- عوامل اقلیمی -->
+
+    <div class="node climate" data-id="rain" style="left:250px;top:80px">
+      <span class="icon">🌧️</span>
+      <span class="name">بارش</span>
+    </div>
+
+    <div class="node climate" data-id="temperature" style="left:690px;top:60px">
+      <span class="icon">🌡️</span>
+      <span class="name">دما</span>
+    </div>
+
+    <div class="node climate" data-id="evaporation" style="left:1170px;top:110px">
+      <span class="icon">💧</span>
+      <span class="name">تبخیر و تعرق</span>
+    </div>
+
+    <div class="node climate" data-id="light" style="left:1510px;top:310px">
+      <span class="icon">☀️</span>
+      <span class="name">نور</span>
+    </div>
+
+    <div class="node climate" data-id="wind" style="left:90px;top:350px">
+      <span class="icon">🌬️</span>
+      <span class="name">باد</span>
+    </div>
+
+    <!-- عوامل خاکی -->
+
+    <div class="node soil" data-id="depth" style="left:110px;top:800px">
+      <span class="icon">🟫</span>
+      <span class="name">عمق خاک</span>
+    </div>
+
+    <div class="node soil" data-id="texture" style="left:430px;top:1000px">
+      <span class="icon">🪨</span>
+      <span class="name">بافت خاک</span>
+    </div>
+
+    <div class="node soil" data-id="structure" style="left:800px;top:1000px">
+      <span class="icon">🧱</span>
+      <span class="name">ساختمان خاک</span>
+    </div>
+
+    <div class="node soil" data-id="salinity" style="left:1190px;top:1000px">
+      <span class="icon">🧂</span>
+      <span class="name">شوری خاک</span>
+    </div>
+
+    <div class="node soil" data-id="acidity" style="left:1510px;top:790px">
+      <span class="icon">🧪</span>
+      <span class="name">اسیدیته خاک</span>
+    </div>
+
+    <div class="node soil" data-id="nutrients" style="left:420px;top:610px">
+      <span class="icon">🌱</span>
+      <span class="name">مواد غذایی خاک</span>
+    </div>
+
+    <!-- عوامل توپوگرافی -->
+
+    <div class="node terrain" data-id="slope" style="left:980px;top:530px">
+      <span class="icon">📐</span>
+      <span class="name">مقدار شیب</span>
+    </div>
+
+    <div class="node terrain" data-id="aspect" style="left:1430px;top:560px">
+      <span class="icon">🧭</span>
+      <span class="name">جهت شیب</span>
+    </div>
+
+    <div class="node terrain" data-id="altitude" style="left:110px;top:540px">
+      <span class="icon">⛰️</span>
+      <span class="name">ارتفاع</span>
+    </div>
+
+    <!-- آب قابل دسترس: حلقهٔ واسط -->
+
+    <div class="node water" data-id="water" style="left:790px;top:740px">
+      <span class="icon">💦</span>
+      <span class="name">آب قابل دسترس</span>
+      <small>حلقهٔ واسط</small>
+    </div>
+
+    <!-- پوشش گیاهی -->
+
+    <div class="node vegetation" data-id="vegetation"
+         style="left:800px;top:300px">
+      <span class="icon">🌳</span>
+      <span class="name">پوشش گیاهی</span>
+      <small>عامل زیستی</small>
+    </div>
+
+  </div>
+  </div>
+</main>
+</div>
+
+<div class="step-pop" id="stepPop" role="dialog" aria-live="polite">
+  <div class="sp-head"><span id="spCount"></span><span id="spStage"></span></div>
+  <div class="sp-pair"><b id="spA"></b><span class="sp-arrow" id="spArrow"></span><b id="spB"></b><span id="spBadge" class="badge"></span></div>
+  <p class="sp-why" id="spWhy"></p>
+  <div class="sp-extra" id="spExtra"></div>
+  <button id="spOk" class="primary-btn">متوجه شدم</button>
+</div>
+
+<div class="modal" id="reportModal" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div>
+        <h3 id="reportTitle">📋 گزارش ارتباطات</h3>
+        <small id="reportTime"></small>
+      </div>
+      <button class="x-btn" id="reportX" aria-label="بستن">×</button>
+    </div>
+    <div class="modal-body" id="reportBody"></div>
+    <div class="modal-foot"><button id="reportClose">بستن</button></div>
+  </div>
+</div>
+
+<script>
+const board = document.getElementById("board");
+const svg = document.getElementById("connections");
+const defs = svg.querySelector("defs");
+const stTitle = document.getElementById("stTitle");
+const stText = document.getElementById("stText");
+const runBtn = document.getElementById("runBtn");
+const resetBtn = document.getElementById("resetBtn");
+
+const colors = { direct: "#1685e8", indirect: "#ed922b", mutual: "#16a36a" };
+const markerIds = { direct: "arrow-blue", indirect: "arrow-orange", mutual: "arrow-green" };
+const typeInfo = {
+  direct:   { label: "مستقیم",    arrow: "←" },
+  indirect: { label: "غیرمستقیم", arrow: "⇠" },
+  mutual:   { label: "متقابل",    arrow: "⇄" }
+};
+
+const NODES = {};
+document.querySelectorAll(".node").forEach(el => {
+  NODES[el.dataset.id] = {
+    id: el.dataset.id,
+    el,
+    name: el.querySelector(".name").textContent.trim()
+  };
+});
+const nameOf = id => NODES[id].name;
+const fa = n => Number(n).toLocaleString("fa-IR");
+const esc = t => String(t).replace(/[&<>"]/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// =====================================================
+//  مدل علمی ارتباطات (مهندسی اکوسیستم)
+//  هر ارتباط: [مبدأ، مقصد، نوع، توضیح علمی]
+//  «آب قابل دسترس» حلقهٔ واسط میان عوامل اقلیمی، خاکی،
+//  توپوگرافی و پوشش گیاهی است.
+// =====================================================
+
+const STAGES = [
+  {
+    title: "مرحله ۱ — توپوگرافی: قالب اقلیم محلی",
+    text: "ارتفاع و جهت شیب پایدارترین عوامل‌اند؛ دما، بارش و تابش دریافتی هر نقطه را تعیین می‌کنند.",
+    edges: [
+      ["altitude", "temperature", "direct", "با هر ۱۰۰ متر افزایش ارتفاع، دمای هوا به‌طور میانگین حدود ۰٫۶ تا ۰٫۷ درجهٔ سانتی‌گراد کاهش می‌یابد (شیب حرارتی محیطی)."],
+      ["altitude", "rain", "direct", "صعود و سردشدن توده‌های هوا در دامنه‌های بالاتر (اثر کوهستان) بارش را تا یک ارتفاع معین افزایش می‌دهد."],
+      ["aspect", "light", "direct", "دامنه‌های رو به آفتاب (در نیمکرهٔ شمالی، جنوبی) تابش بیشتری دریافت می‌کنند و دامنه‌های شمالی سایه‌دارتر و خنک‌ترند."]
+    ]
+  },
+  {
+    title: "مرحله ۲ — اقلیم: انرژی و تقاضای تبخیری",
+    text: "تابش دما را بالا می‌برد؛ تابش، دما و باد با هم «تقاضای تبخیر و تعرق» را می‌سازند.",
+    edges: [
+      ["light", "temperature", "direct", "تابش خورشید انرژی گرمایی هوا و سطح خاک را تأمین می‌کند و منبع اصلی دما است."],
+      ["temperature", "evaporation", "direct", "با افزایش دما، ظرفیت هوا برای پذیرش بخار آب بیشتر و تبخیر و تعرق شدیدتر می‌شود."],
+      ["light", "evaporation", "direct", "تابش، انرژی لازم برای تبدیل آب مایع به بخار را فراهم می‌کند."],
+      ["wind", "evaporation", "direct", "باد لایهٔ مرطوب اطراف برگ و سطح خاک را جابه‌جا می‌کند و تبخیر و تعرق را تشدید می‌کند."]
+    ]
+  },
+  {
+    title: "مرحله ۳ — آب قابل دسترس: ورود و خروج آب",
+    text: "بارش آب را وارد سامانه می‌کند؛ تبخیر و تعرق و رواناب آن را کم می‌کنند. آب قابل دسترس، حلقهٔ واسط اقلیم و پوشش گیاهی است.",
+    glow: true,
+    edges: [
+      ["rain", "water", "direct", "بارش ورودی اصلی آب است؛ بخشی از آن نفوذ می‌کند و به آب ذخیره‌شده در خاک تبدیل می‌شود."],
+      ["evaporation", "water", "mutual", "تبخیر و تعرق آب خاک را مصرف می‌کند؛ در مقابل، کمبود آب قابل دسترس، تبخیر و تعرق واقعی را محدود می‌کند."],
+      ["slope", "water", "direct", "در شیب‌های تند رواناب بیشتر و نفوذ کمتر است؛ پس آب کمتری در خاک ذخیره می‌شود."]
+    ]
+  },
+  {
+    title: "مرحله ۴ — خاک: مخزن نگهداری آب",
+    text: "عمق، بافت و ساختمان، ظرفیت ذخیره و آزادسازی آب را تعیین می‌کنند و شوری، مقدار قابل جذب آن را کم می‌کند.",
+    edges: [
+      ["depth", "water", "direct", "عمق خاک حجم ریشه‌گاه و ظرفیت ذخیرهٔ آب را تعیین می‌کند."],
+      ["texture", "water", "direct", "نسبت شن، سیلت و رس، مقدار آب بین ظرفیت زراعی و نقطهٔ پژمردگی را تعیین می‌کند؛ خاک‌های رسی آب بیشتری نگه می‌دارند ولی بخشی از آن برای گیاه قابل جذب نیست."],
+      ["structure", "water", "direct", "ساختمان خاک (خاکدانه‌ها و تخلخل) سرعت نفوذ، زهکشی و هوادهی را تنظیم می‌کند."],
+      ["salinity", "water", "direct", "نمک‌ها پتانسیل اسمزی را کاهش می‌دهند؛ حتی با وجود آب در خاک، جذب آن برای ریشه سخت می‌شود (خشکی فیزیولوژیک)."]
+    ]
+  },
+  {
+    title: "مرحله ۵ — برهم‌کنش‌های درونی خاک",
+    text: "بافت، pH و آب فراهمی عناصر را کنترل می‌کنند؛ بارش و تبخیر، شوری و اسیدیته را شکل می‌دهند؛ شیب، عمق خاک را تغییر می‌دهد.",
+    edges: [
+      ["texture", "structure", "direct", "مقدار رس و ماده آلی در تشکیل و پایداری خاکدانه‌ها نقش اصلی دارد."],
+      ["texture", "nutrients", "direct", "رس و ماده آلی ظرفیت تبادل کاتیونی را بالا می‌برند و عناصر غذایی را نگه می‌دارند."],
+      ["acidity", "nutrients", "direct", "pH خاک حلالیت و قابلیت جذب عناصری مثل فسفر، آهن و روی را کنترل می‌کند."],
+      ["water", "nutrients", "direct", "آب حلال و حامل عناصر است؛ معدنی‌شدن و رسیدن عناصر به ریشه به رطوبت خاک وابسته است."],
+      ["rain", "salinity", "indirect", "بارش از راه آب‌شویی، نمک‌ها را به لایه‌های عمیق‌تر می‌برد و شوری سطح را کاهش می‌دهد."],
+      ["evaporation", "salinity", "indirect", "در مناطق خشک، تبخیر شدید آب را از خاک خارج و نمک‌ها را در سطح تجمع می‌دهد."],
+      ["rain", "acidity", "indirect", "در بارش زیاد، آب‌شویی کاتیون‌های بازی (کلسیم، منیزیم) خاک را به‌تدریج اسیدی‌تر می‌کند."],
+      ["slope", "depth", "direct", "شیب تند فرسایش را بیشتر و عمق خاک را کمتر می‌کند؛ در پای شیب خاک تجمع می‌یابد."]
+    ]
+  },
+  {
+    title: "مرحله ۶ — پوشش گیاهی: مصرف‌کننده و بازخورد به خاک",
+    text: "گیاه به آب، نور، دما و عناصر وابسته است و در مقابل با ریشه و لاشبرگ، خاک و آب را تغییر می‌دهد (ارتباط متقابل).",
+    edges: [
+      ["water", "vegetation", "mutual", "گیاه آب را جذب و با تعرق مصرف می‌کند؛ در مقابل، پوشش گیاهی با سایه‌اندازی، کاهش تبخیر سطحی و افزایش نفوذ، آب قابل دسترس را حفظ می‌کند."],
+      ["light", "vegetation", "direct", "نور انرژی فتوسنتز را فراهم می‌کند و تولید زیست‌توده را تعیین می‌کند."],
+      ["temperature", "vegetation", "direct", "دما سرعت فتوسنتز، جوانه‌زنی و طول دورهٔ رویش را تعیین می‌کند."],
+      ["nutrients", "vegetation", "mutual", "گیاه عناصر را جذب می‌کند؛ لاشبرگ و ریشه‌های مرده با تجزیه، ماده آلی و عناصر را به خاک برمی‌گردانند."],
+      ["structure", "vegetation", "mutual", "ساختمان مناسب، نفوذ ریشه و هوادهی را ممکن می‌کند؛ در مقابل، ریشه و ماده آلی خاکدانه‌ها را پایدار می‌کنند."]
+    ]
+  },
+  {
+    title: "مرحله ۷ — اثرات غیرمستقیم و بازخوردهای بلندمدت",
+    text: "عواملی مثل ارتفاع و جهت شیب از طریق زنجیرهٔ اثرها، در نهایت ترکیب پوشش گیاهی را تعیین می‌کنند.",
+    edges: [
+      ["vegetation", "depth", "indirect", "پوشش گیاهی با کاهش رواناب و تثبیت خاک، فرسایش را کم و عمق خاک را حفظ می‌کند."],
+      ["vegetation", "temperature", "indirect", "سایه‌اندازی و تعرق، ریزاقلیم را خنک‌تر می‌کند (اثر بازخوردی بر دما)."],
+      ["altitude", "vegetation", "indirect", "ارتفاع از راه دما، بارش و در نهایت آب قابل دسترس، طبقات رویشی و ترکیب گونه‌ها را تعیین می‌کند."],
+      ["aspect", "vegetation", "indirect", "جهت شیب از راه تابش، دما و تبخیر، آب قابل دسترس و ترکیب پوشش گیاهی را تغییر می‌دهد."]
+    ]
+  }
+];
+
+const ALL_EDGES = [];
+STAGES.forEach((st, si) => st.edges.forEach(([source, target, type, why]) => {
+  if (!NODES[source] || !NODES[target]) console.error("عامل نامعتبر:", source, target);
+  ALL_EDGES.push({ source, target, type, why, stage: si });
+}));
+
+// =====================================================
+//  مسیریابی (شبکهٔ ۱۰ پیکسلی، A* با صف اولویت)
+// =====================================================
+
+const CELL = 10, GW = 181, GH = 119, TURN = 9;
+const NORM = {
+  right: { x: 1, y: 0 }, left: { x: -1, y: 0 },
+  bottom: { x: 0, y: 1 }, top: { x: 0, y: -1 }
+};
+let RECTS = {};
+let routesReady = false;
+
+function rectOf(id) {
+  const el = NODES[id].el;
+  return { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+}
+
+function pickSide(a, b) {
+  const dx = (b.x + b.w / 2) - (a.x + a.w / 2);
+  const dy = (b.y + b.h / 2) - (a.y + a.h / 2);
+  const sx = Math.abs(dx) / ((a.w + b.w) / 2);
+  const sy = Math.abs(dy) / ((a.h + b.h) / 2);
+  if (sx > sy) return dx > 0 ? "right" : "left";
+  return dy > 0 ? "bottom" : "top";
+}
+
+// نقطهٔ اتصال هر ارتباط روی لبهٔ کارت؛ اتصال‌های هم‌لبه از هم فاصله می‌گیرند
+function assignPorts() {
+  const groups = {};
+  ALL_EDGES.forEach(e => {
+    const a = RECTS[e.source], b = RECTS[e.target];
+    e.sideS = pickSide(a, b);
+    e.sideT = pickSide(b, a);
+    [[e.source, e.sideS, b, "p1"], [e.target, e.sideT, a, "p2"]].forEach(([id, side, other, key]) => {
+      const k = id + "|" + side;
+      (groups[k] = groups[k] || []).push({ e, key, other });
+    });
+  });
+
+  Object.keys(groups).forEach(k => {
+    const [id, side] = k.split("|");
+    const r = RECTS[id];
+    const list = groups[k];
+    const horiz = side === "top" || side === "bottom";
+    list.sort((p, q) => horiz
+      ? (p.other.x + p.other.w / 2) - (q.other.x + q.other.w / 2)
+      : (p.other.y + p.other.h / 2) - (q.other.y + q.other.h / 2));
+
+    const L = horiz ? r.w : r.h;
+    const m = 20, span = L - 2 * m, n = list.length;
+    let last = -100;
+    list.forEach((it, i) => {
+      let off = m + Math.round(span * (i + 1) / (n + 1) / 10) * 10;
+      if (off <= last) off = last + 10;
+      last = off;
+      let pt;
+      if (side === "top") pt = { x: r.x + off, y: r.y };
+      else if (side === "bottom") pt = { x: r.x + off, y: r.y + r.h };
+      else if (side === "left") pt = { x: r.x, y: r.y + off };
+      else pt = { x: r.x + r.w, y: r.y + off };
+      it.e[it.key] = pt;
+    });
+  });
+}
+
+function buildBlocked(srcId, tgtId, margin) {
+  const g = new Uint8Array(GW * GH);
+  Object.keys(NODES).forEach(id => {
+    const r = RECTS[id];
+    const mg = (id === srcId || id === tgtId) ? 0 : margin;
+    const x1 = r.x - mg, y1 = r.y - mg, x2 = r.x + r.w + mg, y2 = r.y + r.h + mg;
+    for (let gy = Math.max(0, Math.floor(y1 / CELL)); gy <= Math.min(GH - 1, Math.ceil(y2 / CELL)); gy++) {
+      for (let gx = Math.max(0, Math.floor(x1 / CELL)); gx <= Math.min(GW - 1, Math.ceil(x2 / CELL)); gx++) {
+        const px = gx * CELL, py = gy * CELL;
+        if (px > x1 && px < x2 && py > y1 && py < y2) g[gy * GW + gx] = 1;
+      }
+    }
+  });
+  return g;
+}
+
+function astar(blocked, s, g, d0, usedH, usedV) {
+  const N = GW * GH * 4;
+  const gs = new Float64Array(N).fill(Infinity);
+  const par = new Int32Array(N).fill(-1);
+  const heap = [];
+
+  const push = (f, st, gv) => {
+    heap.push([f, st, gv]);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (heap[p][0] <= heap[i][0]) break;
+      [heap[p], heap[i]] = [heap[i], heap[p]];
+      i = p;
+    }
+  };
+  const pop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (heap.length) {
+      heap[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+        if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+        if (m === i) break;
+        [heap[m], heap[i]] = [heap[i], heap[m]];
+        i = m;
+      }
+    }
+    return top;
+  };
+
+  const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
+  const h = (x, y) => Math.abs(x - g.x) + Math.abs(y - g.y);
+
+  const st0 = (s.y * GW + s.x) * 4 + d0;
+  gs[st0] = 0;
+  push(h(s.x, s.y), st0, 0);
+
+  let pops = 0;
+  while (heap.length && pops++ < 250000) {
+    const [, st, gv] = pop();
+    if (gv > gs[st]) continue;
+    const d = st & 3;
+    const cell = st >> 2;
+    const cx = cell % GW, cy = (cell / GW) | 0;
+
+    if (cx === g.x && cy === g.y) {
+      const cells = [];
+      let p = st;
+      while (p !== -1) {
+        const c = p >> 2;
+        cells.push({ x: c % GW, y: (c / GW) | 0 });
+        p = par[p];
+      }
+      return cells.reverse();
+    }
+
+    for (let nd = 0; nd < 4; nd++) {
+      if (nd === (d ^ 1)) continue;
+      const nx = cx + DX[nd], ny = cy + DY[nd];
+      if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
+      const nc = ny * GW + nx;
+      if (blocked[nc] && !(nx === g.x && ny === g.y)) continue;
+
+      let cost = 1 + (nd !== d ? TURN : 0);
+      cost += nd < 2
+        ? usedH[nc] * 6 + usedV[nc] * 1.2
+        : usedV[nc] * 6 + usedH[nc] * 1.2;
+
+      const ng = gv + cost;
+      const nst = nc * 4 + nd;
+      if (ng < gs[nst]) {
+        gs[nst] = ng;
+        par[nst] = st;
+        push(ng + h(nx, ny), nst, ng);
+      }
+    }
+  }
+  return null;
+}
+
+function simplify(points) {
+  const pts = points.filter((p, i) => i === 0 || p.x !== points[i - 1].x || p.y !== points[i - 1].y);
+  if (pts.length < 3) return pts;
+  const result = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = result[result.length - 1], b = pts[i], c = pts[i + 1];
+    if ((b.x - a.x) * (c.y - b.y) !== (b.y - a.y) * (c.x - b.x)) result.push(b);
+  }
+  result.push(pts[pts.length - 1]);
+  return result;
+}
+
+// خط با گوشه‌های نرم
+function pathFromPoints(points) {
+  if (points.length < 2) return "";
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i - 1], b = points[i], c = points[i + 1];
+    const radius = Math.min(18, Math.hypot(b.x - a.x, b.y - a.y) / 2, Math.hypot(c.x - b.x, c.y - b.y) / 2);
+    const p1 = { x: b.x - Math.sign(b.x - a.x) * radius, y: b.y - Math.sign(b.y - a.y) * radius };
+    const p2 = { x: b.x + Math.sign(c.x - b.x) * radius, y: b.y + Math.sign(c.y - b.y) * radius };
+    d += ` L ${p1.x} ${p1.y} Q ${b.x} ${b.y} ${p2.x} ${p2.y}`;
+  }
+  const last = points[points.length - 1];
+  return d + ` L ${last.x} ${last.y}`;
+}
+
+function computeRoutes() {
+  if (routesReady) return;
+  RECTS = {};
+  Object.keys(NODES).forEach(id => RECTS[id] = rectOf(id));
+  assignPorts();
+
+  const usedH = new Uint8Array(GW * GH);
+  const usedV = new Uint8Array(GW * GH);
+
+  ALL_EDGES.forEach(e => {
+    const n1 = NORM[e.sideS], n2 = NORM[e.sideT];
+    const stub1 = { x: e.p1.x + n1.x * 20, y: e.p1.y + n1.y * 20 };
+    const stub2 = { x: e.p2.x + n2.x * 20, y: e.p2.y + n2.y * 20 };
+    const s = { x: stub1.x / CELL, y: stub1.y / CELL };
+    const g = { x: stub2.x / CELL, y: stub2.y / CELL };
+    const d0 = n1.x === 1 ? 0 : n1.x === -1 ? 1 : n1.y === 1 ? 2 : 3;
+
+    let cells = null;
+    for (const mg of [20, 10, 0]) {
+      cells = astar(buildBlocked(e.source, e.target, mg), s, g, d0, usedH, usedV);
+      if (cells) break;
+    }
+
+    let pts;
+    if (cells) {
+      pts = [e.p1, ...cells.map(c => ({ x: c.x * CELL, y: c.y * CELL })), e.p2];
+      for (let i = 1; i < cells.length; i++) {
+        const a = cells[i - 1], b = cells[i];
+        const arr = a.y === b.y ? usedH : usedV;
+        arr[a.y * GW + a.x] = Math.min(250, arr[a.y * GW + a.x] + 1);
+        arr[b.y * GW + b.x] = Math.min(250, arr[b.y * GW + b.x] + 1);
+      }
+    } else {
+      pts = [e.p1, stub1, stub2, e.p2];
+    }
+    e.points = simplify(pts);
+    e.d = pathFromPoints(e.points);
+  });
+  routesReady = true;
+}
+
+// =====================================================
+//  انیمیشن ترسیم
+// =====================================================
+
+const SVGNS = "http://www.w3.org/2000/svg";
+const SPEED = 1;
+const sleep = ms => new Promise(r => setTimeout(r, ms / SPEED));
+
+let drawn = [];
+let token = 0;
+let focusId = null;
+
+function setStatus(title, text) {
+  stTitle.textContent = title;
+  stText.textContent = text ? " — " + text : "";
+}
+
+function pulse(id) {
+  const el = NODES[id].el;
+  el.classList.remove("pulse");
+  void el.offsetWidth;
+  el.classList.add("pulse");
+}
+
+function drawEdge(e, i, my) {
+  const path = document.createElementNS(SVGNS, "path");
+  path.setAttribute("d", e.d);
+  path.setAttribute("class", "edge");
+  path.setAttribute("stroke", colors[e.type]);
+  path.setAttribute("marker-end", `url(#${markerIds[e.type]})`);
+  if (e.type === "mutual") path.setAttribute("marker-start", "url(#arrow-start-green)");
+  if (e.type === "indirect") path.setAttribute("stroke-dasharray", "11 7");
+  path.dataset.s = e.source;
+  path.dataset.t = e.target;
+  svg.appendChild(path);
+
+  // ماسک: خط به‌تدریج از مبدأ تا مقصد آشکار می‌شود
+  const len = Math.ceil(path.getTotalLength()) + 2;
+  const mask = document.createElementNS(SVGNS, "mask");
+  mask.setAttribute("id", "mk" + i);
+  mask.setAttribute("maskUnits", "userSpaceOnUse");
+  mask.setAttribute("x", 0); mask.setAttribute("y", 0);
+  mask.setAttribute("width", 1800); mask.setAttribute("height", 1180);
+  const mp = document.createElementNS(SVGNS, "path");
+  mp.setAttribute("d", e.d);
+  mp.setAttribute("fill", "none");
+  mp.setAttribute("stroke", "#fff");
+  mp.setAttribute("stroke-width", 44);
+  mp.setAttribute("stroke-linejoin", "round");
+  mp.style.strokeDasharray = `${len} ${len}`;
+  mp.style.strokeDashoffset = len;
+  mask.appendChild(mp);
+  defs.appendChild(mask);
+  path.setAttribute("mask", `url(#mk${i})`);
+
+  const dur = Math.round(Math.min(1700, Math.max(750, len * 2.2)));
+  mp.getBoundingClientRect();
+  mp.style.transition = `stroke-dashoffset ${dur / SPEED}ms cubic-bezier(.45,.05,.25,1)`;
+  mp.style.strokeDashoffset = "0";
+
+  pulse(e.source);
+  setTimeout(() => { if (token === my) pulse(e.target); }, dur / SPEED);
+
+  drawn.push(e);
+  if (focusId) applyFocus();
+  return dur;
+}
+
+function clearEdges() {
+  svg.querySelectorAll(".edge").forEach(el => el.remove());
+  defs.querySelectorAll("mask").forEach(el => el.remove());
+}
+
+function resetAll() {
+  token++;
+  if (typeof hideStep === "function") hideStep();
+  started = false;
+  busy = false;
+  nextIdx = 0;
+  drawn = [];
+  focusId = null;
+  clearEdges();
+  Object.values(NODES).forEach(n => n.el.classList.remove("pulse", "dim", "hub-glow"));
+  updateRunBtn();
+  setStatus("برای مشاهدهٔ شکل‌گیری ارتباطات، دکمهٔ «اجرا» را بزنید.", "");
+}
+
+const stepPop = document.getElementById("stepPop");
+
+const typeNote = {
+  direct: "اثر مستقیم: عامل اول بدون واسطه، مقدار یا وضعیت عامل دوم را تعیین می‌کند.",
+  indirect: "اثر غیرمستقیم: اثر از راه عامل‌های میانی (به‌ویژه آب قابل دسترس) منتقل می‌شود.",
+  mutual: "اثر متقابل: هر دو عامل هم‌زمان بر هم اثر می‌گذارند و یک حلقهٔ بازخورد می‌سازند."
+};
+
+function showStep(e, n, total, firstOfStage, isLast) {
+  const st = STAGES[e.stage];
+  document.getElementById("spCount").textContent = `ارتباط ${fa(n)} از ${fa(total)}`;
+  document.getElementById("spStage").textContent = st.title;
+  document.getElementById("spA").textContent = nameOf(e.source);
+  document.getElementById("spB").textContent = nameOf(e.target);
+  document.getElementById("spArrow").textContent = typeInfo[e.type].arrow;
+  const badge = document.getElementById("spBadge");
+  badge.textContent = typeInfo[e.type].label;
+  badge.className = "badge " + e.type;
+  document.getElementById("spWhy").textContent = e.why;
+
+  const extra = [`<div>${typeNote[e.type]}</div>`];
+  if (e.source === "water" || e.target === "water")
+    extra.push("<div>💧 این ارتباط از حلقهٔ واسط «آب قابل دسترس» می‌گذرد.</div>");
+  if (firstOfStage) extra.push(`<div><b>زمینهٔ این مرحله:</b> ${esc(st.text)}</div>`);
+  document.getElementById("spExtra").innerHTML = extra.join("");
+
+  const ok = document.getElementById("spOk");
+  ok.textContent = isLast ? "متوجه شدم — مشاهدهٔ گزارش نهایی" : "متوجه شدم";
+
+  NODES[e.source].el.classList.add("step-on");
+  NODES[e.target].el.classList.add("step-on");
+  stepPop.classList.add("show");
+  setTimeout(() => ok.focus({ preventScroll: true }), 50);
+}
+
+function hideStep() {
+  stepPop.classList.remove("show");
+  Object.values(NODES).forEach(n => n.el.classList.remove("step-on"));
+}
+
+let nextIdx = 0;
+let started = false;
+let busy = false;
+
+function updateRunBtn() {
+  const total = ALL_EDGES.length;
+  if (!started) {
+    runBtn.textContent = "▶ اجرا";
+    runBtn.disabled = false;
+  } else if (busy) {
+    runBtn.textContent = "⏳ در حال ترسیم…";
+    runBtn.disabled = true;
+  } else if (nextIdx >= total) {
+    runBtn.textContent = "↻ اجرای مجدد";
+    runBtn.disabled = false;
+  } else {
+    runBtn.textContent = `ارتباط بعدی ◀ (${fa(nextIdx + 1)} از ${fa(total)})`;
+    runBtn.disabled = false;
+  }
+}
+
+function finishRun() {
+  setStatus("پایان — همهٔ ارتباطات شکل گرفت.",
+    "با کلیک روی هر عامل، ارتباط‌های آن برجسته می‌شود.");
+  openReport();
+}
+
+// رسم ارتباط بعدی + نمایش پاپ‌آپ توضیح (پایین صفحه)
+async function advance() {
+  if (busy || nextIdx >= ALL_EDGES.length) return;
+  hideStep();
+  const my = token;
+  const i = nextIdx;
+  const e = ALL_EDGES[i];
+  const st = STAGES[e.stage];
+  const first = i === 0 || ALL_EDGES[i - 1].stage !== e.stage;
+
+  busy = true;
+  nextIdx++;
+  updateRunBtn();
+
+  if (first) {
+    setStatus(st.title, st.text);
+    if (st.glow) NODES.water.el.classList.add("hub-glow");
+  }
+
+  const dur = drawEdge(e, i, my);
+  await sleep(dur + 350);
+  if (my !== token) return;
+
+  busy = false;
+  showStep(e, nextIdx, ALL_EDGES.length, first, nextIdx === ALL_EDGES.length);
+  updateRunBtn();
+}
+
+// دکمهٔ «اجرا» پس از شروع، به «ارتباط بعدی» تبدیل می‌شود
+function onRunClick() {
+  if (!started || nextIdx >= ALL_EDGES.length) {
+    resetAll();
+    computeRoutes();
+    started = true;
+    nextIdx = 0;
+  }
+  advance();
+}
+
+document.getElementById("spOk").addEventListener("click", () => {
+  hideStep();
+  if (started && !busy && nextIdx >= ALL_EDGES.length) finishRun();
+});
+
+runBtn.addEventListener("click", onRunClick);
+resetBtn.addEventListener("click", resetAll);
+
+// برجسته‌سازی ارتباط‌های یک عامل (پس از ترسیم)
+function applyFocus() {
+  const edges = [...svg.querySelectorAll(".edge")];
+  Object.values(NODES).forEach(n => n.el.classList.remove("dim"));
+  edges.forEach(el => el.classList.remove("dim"));
+  if (!focusId) return;
+
+  const linked = new Set([focusId]);
+  edges.forEach(el => {
+    if (el.dataset.s === focusId || el.dataset.t === focusId) {
+      linked.add(el.dataset.s);
+      linked.add(el.dataset.t);
+    } else {
+      el.classList.add("dim");
+    }
+  });
+  Object.values(NODES).forEach(n => {
+    if (!linked.has(n.id)) n.el.classList.add("dim");
+  });
+}
+
+Object.values(NODES).forEach(n => {
+  n.el.addEventListener("click", ev => {
+    ev.stopPropagation();
+    if (!drawn.length) return;
+    focusId = focusId === n.id ? null : n.id;
+    applyFocus();
+    if (!busy) {
+      if (focusId) setStatus("ارتباط‌های «" + n.name + "» برجسته شد.", "برای بازگشت، دوباره روی همین عامل یا فضای خالی بزنید.");
+      else setStatus("نمایش همهٔ ارتباط‌ها.", "");
+    }
+  });
+});
+
+document.getElementById("workspace").addEventListener("click", ev => {
+  if (focusId && !ev.target.closest(".node")) {
+    focusId = null;
+    applyFocus();
+  }
+});
+
+setStatus("برای مشاهدهٔ شکل‌گیری ارتباطات، دکمهٔ «اجرا» را بزنید.", "");
+
+
+// ================= زوم و جابه‌جایی =================
+// چیدمان عوامل ثابت است؛ فقط کل بورد با transform: scale بزرگ/کوچک می‌شود.
+
+const workspace = document.getElementById("workspace");
+const sizer = document.getElementById("sizer");
+const zoomLevel = document.getElementById("zoomLevel");
+
+const BOARD_W = 1800;
+const BOARD_H = 1180;
+const MAX_ZOOM = 2.5;
+const PAD = 60; // فضای اضافه تا آخرین ردیف کاملاً قابل رویت باشد
+
+let zoom = 1;
+let fitMode = true;   // تا وقتی کاربر زوم دستی نکرده، با تغییر اندازه صفحه خودکار جا می‌شود
+
+function getFitZoom() {
+  const zx = workspace.clientWidth / BOARD_W;
+  const zy = workspace.clientHeight / BOARD_H;
+  return Math.floor(Math.min(zx, zy) * 1000) / 1000;
+}
+
+function getMinZoom() {
+  return Math.min(getFitZoom(), 1) * 0.9;
+}
+
+let offX = 0, offY = 0;
+
+// ابعاد صفحه را می‌چیند و بورد را وسط‌چین می‌کند (بدون فضای خالی یک‌طرفه)
+function layoutBoard() {
+  const cw = workspace.clientWidth, ch = workspace.clientHeight;
+  const pad = fitMode ? 0 : PAD;
+  const bw = BOARD_W * zoom, bh = BOARD_H * zoom;
+  const sw = Math.max(bw + pad, cw), sh = Math.max(bh + pad, ch);
+  sizer.style.width = sw + "px";
+  sizer.style.height = sh + "px";
+  offX = Math.max(0, (sw - bw) / 2);
+  offY = Math.max(0, (sh - bh) / 2);
+  board.style.left = offX + "px";
+  board.style.top = offY + "px";
+}
+
+// زوم حول یک نقطه (مختصات نسبت به ناحیه نمایش)
+function setZoom(newZoom, fx, fy) {
+  newZoom = Math.max(getMinZoom(), Math.min(MAX_ZOOM, newZoom));
+
+  if (fx === undefined) fx = workspace.clientWidth / 2;
+  if (fy === undefined) fy = workspace.clientHeight / 2;
+
+  const bx = (workspace.scrollLeft + fx - offX) / zoom;
+  const by = (workspace.scrollTop + fy - offY) / zoom;
+
+  zoom = newZoom;
+  board.style.transform = `scale(${zoom})`;
+  layoutBoard();
+
+  workspace.scrollLeft = bx * zoom + offX - fx;
+  workspace.scrollTop = by * zoom + offY - fy;
+
+  zoomLevel.textContent = Math.round(zoom * 100) + "%";
+}
+
+function fitToScreen() {
+  fitMode = true;
+  setZoom(getFitZoom());
+  workspace.scrollLeft = 0;
+  workspace.scrollTop = 0;
+}
+
+document.getElementById("zoomIn").addEventListener("click", () => {
+  fitMode = false; setZoom(zoom * 1.25);
+});
+document.getElementById("zoomOut").addEventListener("click", () => {
+  fitMode = false; setZoom(zoom / 1.25);
+});
+document.getElementById("zoomFit").addEventListener("click", fitToScreen);
+
+// دسکتاپ: Ctrl + چرخ ماوس (یا پینچ تاچ‌پد) = زوم حول مکان ماوس
+workspace.addEventListener("wheel", e => {
+  if (!e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  fitMode = false;
+  const rect = workspace.getBoundingClientRect();
+  const factor = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025));
+  setZoom(zoom * factor, e.clientX - rect.left, e.clientY - rect.top);
+}, { passive: false });
+
+// دسکتاپ: کشیدن پس‌زمینه با ماوس = جابه‌جایی صفحه
+let pan = null;
+
+workspace.addEventListener("pointerdown", e => {
+  if (e.pointerType !== "mouse" || e.button !== 0) return;
+  if (e.target.closest(".node") || e.target.closest(".edge")) return;
+  pan = {
+    x: e.clientX, y: e.clientY,
+    left: workspace.scrollLeft, top: workspace.scrollTop
+  };
+  workspace.classList.add("panning");
+  workspace.setPointerCapture(e.pointerId);
+});
+
+workspace.addEventListener("pointermove", e => {
+  if (!pan) return;
+  workspace.scrollLeft = pan.left - (e.clientX - pan.x);
+  workspace.scrollTop = pan.top - (e.clientY - pan.y);
+});
+
+["pointerup", "pointercancel"].forEach(ev =>
+  workspace.addEventListener(ev, () => {
+    pan = null;
+    workspace.classList.remove("panning");
+  })
+);
+
+// موبایل: پینچ با دو انگشت (اسکرول با یک انگشت به صورت طبیعی کار می‌کند)
+let pinch = null;
+
+function touchInfo(t) {
+  const rect = workspace.getBoundingClientRect();
+  return {
+    dist: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY),
+    cx: (t[0].clientX + t[1].clientX) / 2 - rect.left,
+    cy: (t[0].clientY + t[1].clientY) / 2 - rect.top
+  };
+}
+
+workspace.addEventListener("touchstart", e => {
+  if (e.touches.length === 2) {
+    const i = touchInfo(e.touches);
+    pinch = { dist: i.dist, zoom };
+  }
+}, { passive: true });
+
+workspace.addEventListener("touchmove", e => {
+  if (e.touches.length === 2 && pinch) {
+    e.preventDefault();
+    fitMode = false;
+    const i = touchInfo(e.touches);
+    setZoom(pinch.zoom * (i.dist / pinch.dist), i.cx, i.cy);
+  }
+}, { passive: false });
+
+workspace.addEventListener("touchend", e => {
+  if (e.touches.length < 2) pinch = null;
+});
+
+// تغییر اندازه صفحه / چرخش گوشی
+window.addEventListener("resize", () => {
+  if (fitMode) fitToScreen();
+  else setZoom(zoom);
+});
+
+// شروع: نمایش کل صفحه
+fitToScreen();
+
+// ================= گزارش ارتباطات =================
+
+const reportModal = document.getElementById("reportModal");
+const reportBody = document.getElementById("reportBody");
+const reportTime = document.getElementById("reportTime");
+
+
+function hasLink(a, b) {
+  return drawn.some(e =>
+    (e.source === a && e.target === b) ||
+    (e.type === "mutual" && e.source === b && e.target === a));
+}
+
+const CHAINS = [
+  ["altitude", "rain", "water", "vegetation"],
+  ["altitude", "temperature", "evaporation", "water", "vegetation"],
+  ["aspect", "light", "evaporation", "water", "vegetation"],
+  ["slope", "depth", "water", "vegetation"],
+  ["texture", "water", "vegetation"],
+  ["salinity", "water", "vegetation"],
+  ["rain", "water", "nutrients", "vegetation"],
+  ["vegetation", "structure", "water", "vegetation"]
+];
+
+function buildReport() {
+  reportTime.textContent =
+    `ارتباط‌های ترسیم‌شده تا این لحظه: ${fa(drawn.length)} از ${fa(ALL_EDGES.length)}`;
+
+  if (!drawn.length) {
+    reportBody.innerHTML =
+      '<div class="empty-report">هنوز ارتباطی ترسیم نشده است.<br>' +
+      'دکمهٔ «▶ اجرا» را بزنید تا ارتباطات به‌ترتیب مراحل علمی شکل بگیرند.</div>';
+    return;
+  }
+
+  const count = { direct: 0, indirect: 0, mutual: 0 };
+  drawn.forEach(e => count[e.type]++);
+
+  let html = '<div class="chips">' +
+    `<div class="chip"><b>${fa(drawn.length)}</b><span>کل ارتباطات</span></div>` +
+    Object.keys(typeInfo).map(t =>
+      `<div class="chip c-${t}"><b>${fa(count[t])}</b><span>${typeInfo[t].label}</span></div>`
+    ).join("") + '</div>';
+
+  // نقش آب قابل دسترس
+  const inc = drawn.filter(e => e.target === "water" && e.type !== "mutual").map(e => nameOf(e.source));
+  const mut = drawn.filter(e => e.type === "mutual" && (e.source === "water" || e.target === "water"))
+    .map(e => nameOf(e.source === "water" ? e.target : e.source));
+  const out = drawn.filter(e => e.source === "water" && e.type !== "mutual").map(e => nameOf(e.target));
+
+  html += '<div class="report-section">💧 نقش «آب قابل دسترس» به‌عنوان حلقهٔ واسط</div>' +
+    '<div class="note">آب قابل دسترس، مقدار آبی از خاک است که بین <b>ظرفیت زراعی</b> و ' +
+    '<b>نقطهٔ پژمردگی دائم</b> نگه‌داشته می‌شود و ریشه می‌تواند آن را جذب کند. ' +
+    'بیشتر عوامل اقلیمی، خاکی و توپوگرافی اثر خود را از مسیر این حلقه به پوشش گیاهی منتقل می‌کنند؛ ' +
+    'به همین دلیل گیاه بیش از آن‌که به «مقدار بارش» وابسته باشد، به «آبِ در دسترس ریشه» وابسته است.</div>' +
+    '<ul class="factor-list">' +
+    (inc.length ? `<li><b>اثرگذار بر آب قابل دسترس:</b> ${esc(inc.join("، "))}</li>` : "") +
+    (mut.length ? `<li><b>رابطهٔ متقابل با:</b> ${esc(mut.join("، "))}</li>` : "") +
+    (out.length ? `<li><b>آب قابل دسترس اثرگذار بر:</b> ${esc(out.join("، "))}</li>` : "") +
+    '</ul>';
+
+  // زنجیره‌های اثر
+  const chains = CHAINS.filter(c => c.every((id, i) => i === 0 || hasLink(c[i - 1], id)));
+  if (chains.length) {
+    html += '<div class="report-section">🔗 زنجیره‌های اثر (اثرات غیرمستقیم)</div><div class="chains">' +
+      chains.map(c => `<div class="chain">${c.map(id => esc(nameOf(id))).join(" ← ")}</div>`).join("") +
+      '</div>';
+  }
+
+  // جدول به تفکیک مرحله
+  STAGES.forEach((st, si) => {
+    const rows = drawn.filter(e => e.stage === si);
+    if (!rows.length) return;
+    html += `<div class="report-section">${esc(st.title)}</div>` +
+      `<div class="stage-text">${esc(st.text)}</div>` +
+      '<div style="overflow-x:auto"><table class="report-table"><thead><tr>' +
+      '<th>عامل اول</th><th></th><th>عامل دوم</th><th>نوع</th></tr></thead><tbody>';
+    rows.forEach(e => {
+      html += `<tr class="r-main">
+        <td>${esc(nameOf(e.source))}</td>
+        <td class="arrow">${typeInfo[e.type].arrow}</td>
+        <td>${esc(nameOf(e.target))}</td>
+        <td><span class="badge ${e.type}">${typeInfo[e.type].label}</span></td></tr>
+        <tr class="r-why"><td colspan="4">${esc(e.why)}</td></tr>`;
+    });
+    html += '</tbody></table></div>';
+  });
+
+  html += '<div class="report-section">راهنمای انواع ارتباط</div><ul class="factor-list">' +
+    '<li><b>مستقیم:</b> یک عامل بدون واسطه مقدار یا وضعیت عامل دیگر را تعیین می‌کند.</li>' +
+    '<li><b>غیرمستقیم:</b> اثر از راه یک یا چند عامل میانی (به‌ویژه آب قابل دسترس) منتقل می‌شود.</li>' +
+    '<li><b>متقابل:</b> دو عامل هم‌زمان بر یکدیگر اثر می‌گذارند و حلقهٔ بازخورد می‌سازند.</li></ul>';
+
+  reportBody.innerHTML = html;
+}
+
+function openReport() {
+  buildReport();
+  reportModal.classList.add("open");
+  reportBody.scrollTop = 0;
+}
+function closeReport() {
+  reportModal.classList.remove("open");
+}
+
+document.getElementById("reportBtn").addEventListener("click", openReport);
+document.getElementById("reportClose").addEventListener("click", closeReport);
+document.getElementById("reportX").addEventListener("click", closeReport);
+reportModal.addEventListener("click", e => {
+  if (e.target === reportModal) closeReport();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeReport();
+});
+</script>
+
+</body>
+</html>

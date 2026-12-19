@@ -1049,7 +1049,12 @@ function drawEdge(e, i, my) {
   mp.style.strokeDashoffset = "0";
 
   pulse(e.source);
-  setTimeout(() => { if (token === my) pulse(e.target); }, dur / SPEED);
+  setTimeout(() => {
+    // ماسک فقط برای انیمیشن لازم است؛ پس از پایان حذف می‌شود تا رندر سبک بماند
+    path.removeAttribute("mask");
+    mask.remove();
+    if (token === my) pulse(e.target);
+  }, dur / SPEED + 50);
 
   drawn.push(e);
   if (focusId) applyFocus();
@@ -1398,7 +1403,7 @@ fitToScreen();
 // هنگام ترسیم هر ارتباط، صفحه به‌طور نرم روی همان دو عامل زوم می‌کند تا متن‌ها خوانا باشند.
 
 const isPhone = () => window.matchMedia("(pointer: coarse), (max-width: 700px)").matches;
-let camRaf = null;
+let camAnim = null;
 
 function cameraToEdge(e) {
   return new Promise(resolve => {
@@ -1417,34 +1422,35 @@ function cameraToEdge(e) {
     const popupH = Math.min(340, window.innerHeight * 0.45);
     const vh = Math.max(180, workspace.clientHeight - popupH);
 
-    const target = Math.max(getMinZoom(), Math.min(0.75, vw * 0.92 / (x2 - x1 + 40), vh * 0.92 / (y2 - y1 + 40)));
-    const tcx = (x1 + x2) / 2, tcy = (y1 + y2) / 2;
-    const fx = vw / 2, fy = vh / 2;
+    const z1 = Math.max(getMinZoom(), Math.min(0.75, vw * 0.92 / (x2 - x1 + 40), vh * 0.92 / (y2 - y1 + 40)));
+    const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
 
+    // موقعیت و مقیاس فعلی بورد روی صفحه (قبل از تغییر)
+    if (camAnim) { camAnim.cancel(); camAnim = null; }
     const z0 = zoom;
-    const c0x = (workspace.scrollLeft + vw / 2 - offX) / zoom;
-    const c0y = (workspace.scrollTop + workspace.clientHeight / 2 - offY) / zoom;
+    const p0x = offX - workspace.scrollLeft;
+    const p0y = offY - workspace.scrollTop;
 
-    cancelAnimationFrame(camRaf);
-    const t0 = performance.now(), D = 700;
-    const step = now => {
-      let t = Math.min(1, (now - t0) / D);
-      t = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      const z = z0 + (target - z0) * t;
-      const cx = c0x + (tcx - c0x) * t, cy = c0y + (tcy - c0y) * t;
-      const ffy = (workspace.clientHeight / 2) + (fy - workspace.clientHeight / 2) * t;
+    // وضعیت نهایی را یک‌بار و فوری اعمال می‌کنیم (بدون چیدمان مجدد در هر فریم)
+    zoom = z1;
+    board.style.transform = `scale(${zoom})`;
+    layoutBoard();
+    workspace.scrollLeft = cx * zoom + offX - vw / 2;
+    workspace.scrollTop = cy * zoom + offY - vh / 2;
+    zoomLevel.textContent = Math.round(zoom * 100) + "%";
 
-      zoom = z;
-      board.style.transform = `scale(${zoom})`;
-      layoutBoard();
-      workspace.scrollLeft = cx * zoom + offX - fx;
-      workspace.scrollTop = cy * zoom + offY - ffy;
-      zoomLevel.textContent = Math.round(zoom * 100) + "%";
+    const p1x = offX - workspace.scrollLeft;
+    const p1y = offY - workspace.scrollTop;
 
-      if (t < 1) camRaf = requestAnimationFrame(step);
-      else resolve();
-    };
-    camRaf = requestAnimationFrame(step);
+    // انیمیشن حرکت و زوم با transform (روی GPU، بدون بازچیدمان)
+    camAnim = board.animate([
+      { transform: `translate(${p0x - p1x}px, ${p0y - p1y}px) scale(${z0})` },
+      { transform: `translate(0px, 0px) scale(${z1})` }
+    ], { duration: 650, easing: "cubic-bezier(.45,.05,.25,1)" });
+
+    const done = () => { camAnim = null; resolve(); };
+    camAnim.onfinish = done;
+    camAnim.oncancel = done;
   });
 }
 
